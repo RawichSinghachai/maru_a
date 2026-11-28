@@ -86,6 +86,28 @@ async def init_table(pool):
                     recon           JSONB                           -- time-series ที่โมเดลสร้างคืน
                 )
             """)
+
+            # ---- index (IF NOT EXISTS -> รันซ้ำทุกครั้งที่เริ่มแอปได้อย่างปลอดภัย) ----
+            # Machine: เรียง/กรองตามเวลา และค้นตาม BN (LH/RH แยก index เพื่อให้ OR ใช้ BitmapOr ได้)
+            await conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_machine_recorded_at "
+                "ON Machine (Recorded_at DESC, Id DESC)"
+            )
+            await conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_machine_lh_bn ON Machine (LH_BN)"
+            )
+            await conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_machine_rh_bn ON Machine (RH_BN)"
+            )
+            # prediction: ลิสต์ล่าสุด/กรองตามเวลา และค้นตาม bn (+ เช็คซ้ำด้วย side, pgnum)
+            await conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_pred_predicted_at "
+                "ON prediction_break_oil_filling_machine (predicted_at DESC)"
+            )
+            await conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_pred_bn_side_pg "
+                "ON prediction_break_oil_filling_machine (bn, side, pgnum, predicted_at DESC)"
+            )
     except Exception as e:
         print(f"init_table error: {e}")
 
